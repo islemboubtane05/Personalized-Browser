@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/svgs/solid/rocket.svg">
+    <title>RocketBrowser</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<header>
+    <div>
+        <h1>RocketBrowser</h1>
+        <span>HTTP/1.1 TESTING</span>
+    </div>
+</header>
+
+<main>
+
+    <!-- MANUAL HTTP REQUEST BUILDER -->
+    <section class="panel">
+        <h2>Request builder</h2>
+
+        <div class="request-line">
+            <select id="method">
+                <option>GET</option>
+                <option>POST</option>
+                <option>PUT</option>
+                <option>PATCH</option>
+                <option>DELETE</option>
+                <option>HEAD</option>
+                <option>OPTIONS</option>
+            </select>
+
+            <input
+                type="text"
+                id="url"
+                value="http://localhost:8085/api/files"
+                placeholder="Enter request URL"
+            >
+
+            <button id="sendBtn">Send Request</button>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" data-tab="headers" type="button">Headers</button>
+            <button class="tab" data-tab="body" type="button">Body</button>
+        </div>
+
+        <div id="headers" class="tab-content active">
+            <label for="requestHeaders">Request headers (one per line)</label>
+            <textarea
+                id="requestHeaders"
+                placeholder="Accept: application/json&#10;If-None-Match: &quot;your-etag&quot;"
+            ></textarea>
+        </div>
+
+        <div id="body" class="tab-content">
+            <label for="requestBody">Request body</label>
+            <textarea
+                id="requestBody"
+                placeholder="Enter your request body here..."
+            ></textarea>
+        </div>
+    </section>
+
+    <!-- FILE UPLOAD -->
+    <section class="panel">
+        <h2>File Upload</h2>
+
+        <p>
+            You can upload HTML, TXT, PNG, JPG, JPEG or WEBP files.
+            Maximum size is 10 MB per file.
+        </p>
+
+        <input
+            type="file"
+            id="fileInput"
+            multiple
+            accept=".html,.htm,.txt,.png,.jpg,.jpeg,.webp"
+        >
+
+        <button id="uploadBtn">Upload Files</button>
+        <p id="uploadMessage">Select files to upload :D</p>
+    </section>
+
+    <!-- SERVER FILES AND AUTOMATIC CACHE -->
+    <section class="panel">
+        <div class="section-heading">
+            <h2>Server Files</h2>
+            <button id="refreshBtn">Refresh Now!</button>
+        </div>
+
+        <p id="cacheInfo">Automatic refresh every 2 minutes :D</p>
+        <div id="fileList">Loading files...</div>
+    </section>
+
+    <!-- HTTP STATUS LAB -->
+    <section class="panel">
+        <h2>HTTP Status Lab</h2>
+        <p>
+            Generate controlled test responses from the RocketBrowser server.
+            These are test fixtures, not the behavior of a real production API.
+        </p>
+
+        <div class="request-line">
+            <select id="statusCode">
+                <option value="202">202 - Accepted</option>
+                <option value="203">203 - Non-Authoritative Information</option>
+                <option value="205">205 - Reset Content</option>
+                <option value="206">206 - Partial Content</option>
+                <option value="300">300 - Multiple Choices</option>
+                <option value="301">301 - Moved Permanently</option>
+                <option value="302">302 - Found</option>
+                <option value="303">303 - See Other</option>
+                <option value="307">307 - Temporary Redirect</option>
+                <option value="308">308 - Permanent Redirect</option>
+                <option value="400">400 - Bad Request</option>
+                <option value="401">401 - Unauthorized</option>
+                <option value="403">403 - Forbidden</option>
+                <option value="405">405 - Method Not Allowed</option>
+                <option value="406">406 - Not Acceptable</option>
+                <option value="407">407 - Proxy Authentication Required</option>
+                <option value="408">408 - Request Timeout</option>
+                <option value="409">409 - Conflict</option>
+                <option value="410">410 - Gone</option>
+                <option value="413">413 - Content Too Large</option>
+                <option value="414">414 - URI Too Long</option>
+                <option value="415">415 - Unsupported Media Type</option>
+                <option value="429">429 - Too Many Requests</option>
+                <option value="500">500 - Internal Server Error</option>
+                <option value="501">501 - Not Implemented</option>
+                <option value="502">502 - Bad Gateway</option>
+                <option value="503">503 - Service Unavailable</option>
+                <option value="504">504 - Gateway Timeout</option>
+                <option value="505">505 - HTTP Version Not Supported</option>
+            </select>
+            <button id="testStatusBtn" type="button">Test Status</button>
+        </div>
+
+        <p id="statusLabInfo">
+            Choose a status and click Test Status. Redirect responses are followed automatically by browser Fetch;
+            inspect their original status in DevTools &gt; Network.
+        </p>
+        <p>
+            304 is tested through the real ETag workflow: send GET to an existing file twice.
+            The second unchanged request should return 304. Statuses 200, 201, 204, 404 and 409
+            can also be produced by the normal file operations.
+        </p>
+    </section>
+
+    <!-- HTTP RESPONSE -->
+    <section class="panel">
+        <h2>Response</h2>
+
+        <div class="response-metrics">
+            <div><span>Status</span><strong id="responseStatus">Waiting</strong></div>
+            <div><span>Time</span><strong id="responseTime">--</strong></div>
+            <div><span>Size</span><strong id="responseSize">--</strong></div>
+        </div>
+
+        <p id="statusDescription">Send a request to see the response</p>
+
+        <h3>Response Headers</h3>
+        <pre id="responseHeaders">No response headers</pre>
+
+        <h3>Response Body</h3>
+        <pre id="responseBody">No response body</pre>
+    </section>
+
+</main>
+
+<footer>RocketBrowser made by SALOUMA</footer>
+
+<script src="script.js"></script>
+</body>
+</html>

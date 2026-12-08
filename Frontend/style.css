@@ -1,0 +1,269 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #fff5f8;
+    color: #4a2635;
+    font-family: 'Poppins', sans-serif;
+}
+
+header {
+    background: #ffffff;
+    padding: 22px 7%;
+    border-bottom: 1px solid #f3c6d6;
+}
+
+header h1 {
+    display: inline-block;
+    margin: 0 12px 5px 0;
+    color: #c44575;
+    font-weight: 700;
+}
+
+header span {
+    color: #b47b91;
+    font-size: 12px;
+}
+
+main {
+    width: 86%;
+    max-width: 1150px;
+    margin: 30px auto;
+}
+
+.panel {
+    background: #ffffff;
+    border: 1px solid #f3ccda;
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 22px;
+    box-shadow: 0 4px 15px rgba(196, 69, 117, 0.06);
+}
+
+h2 {
+    margin-top: 0;
+    color: #a83263;
+}
+
+h3 {
+    font-size: 15px;
+    margin-top: 22px;
+    color: #bd527c;
+}
+
+p {
+    color: #886575;
+    line-height: 1.6;
+}
+
+.request-line {
+    display: flex;
+    gap: 10px;
+    margin: 18px 0;
+}
+
+select,
+input[type="text"],
+textarea {
+    background: #fff7fa;
+    color: #4a2635;
+    border: 1px solid #e9b8ca;
+    border-radius: 7px;
+    padding: 12px;
+    font: inherit;
+}
+
+select {
+    min-width: 110px;
+}
+
+input[type="text"] {
+    flex: 1;
+    min-width: 0;
+}
+
+textarea {
+    width: 100%;
+    min-height: 130px;
+    resize: vertical;
+    margin-top: 10px;
+}
+
+input[type="file"] {
+    display: block;
+    width: 100%;
+    margin: 18px 0;
+    padding: 12px;
+    background: #fff7fa;
+    color: #4a2635;
+    border: 1px solid #e9b8ca;
+    border-radius: 7px;
+}
+
+button {
+    background: #e879a3;
+    color: white;
+    border: none;
+    padding: 11px 18px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: 600;
+    font-family: inherit;
+    transition: 0.2s;
+}
+
+button:hover {
+    background: #c44575;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.tabs {
+    display: flex;
+    gap: 8px;
+    border-bottom: 1px solid #f0c5d5;
+    margin-bottom: 15px;
+}
+
+.tab {
+    background: transparent;
+    color: #b47b91;
+    border-radius: 5px 5px 0 0;
+}
+
+.tab.active {
+    background: #fce1eb;
+    color: #a83263;
+}
+
+.tab-content {
+    display: none;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+label {
+    color: #805368;
+    font-size: 14px;
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+}
+
+.file-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 14px 0;
+    border-bottom: 1px solid #f3d5e0;
+}
+
+.file-item a {
+    color: #d65387;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.file-item a:hover {
+    text-decoration: underline;
+}
+
+.file-size {
+    color: #b47b91;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.response-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin: 18px 0;
+}
+
+.response-metrics div {
+    background: #fff4f8;
+    border: 1px solid #f3ccda;
+    border-radius: 8px;
+    padding: 12px 16px;
+    min-width: 125px;
+}
+
+.response-metrics span {
+    display: block;
+    color: #b47b91;
+    font-size: 12px;
+    margin-bottom: 7px;
+}
+
+.response-metrics strong {
+    font-size: 16px;
+    color: #a83263;
+}
+
+.status-success {
+    color: #269b69;
+}
+
+.status-warning {
+    color: #d69a28;
+}
+
+.status-error {
+    color: #dc536c;
+}
+
+pre {
+    background: #fff4f8;
+    color: #704357;
+    padding: 16px;
+    border: 1px solid #f3ccda;
+    border-radius: 7px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-height: 50px;
+    max-height: 350px;
+    overflow: auto;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #b47b91;
+}
+
+@media (max-width: 750px) {
+    main {
+        width: 94%;
+    }
+
+    .request-line {
+        flex-direction: column;
+    }
+
+    .request-line select,
+    .request-line button {
+        width: 100%;
+    }
+
+    .section-heading,
+    .file-item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

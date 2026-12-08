@@ -1,0 +1,37 @@
+
+services:
+
+  backend:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile
+
+    container_name: rocketbrowser-backend
+
+    expose:
+      - "5000"
+
+    volumes:
+      - rocketbrowser_uploads:/app/uploads
+      - rocketbrowser_metadata:/app/upload-data
+
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+
+    container_name: rocketbrowser-frontend
+
+    ports:
+      - "8085:8085"
+
+    depends_on:
+      - backend
+
+    restart: unless-stopped
+
+volumes:
+  rocketbrowser_uploads:
+  rocketbrowser_metadata:
