@@ -1,7 +1,9 @@
-
 // --------------------------------------------------
 // ROCKETBROWSER - FRONTEND SCRIPT
 // --------------------------------------------------
+
+
+console.log("ROCKETBROWSER script v4 loaded");
 
 
 // --------------------------------------------------
@@ -14,6 +16,7 @@ const sendBtn = document.getElementById("sendBtn");
 
 const requestHeaders = document.getElementById("requestHeaders");
 const requestBody = document.getElementById("requestBody");
+
 const tabButtons = document.querySelectorAll(".tab[data-tab]");
 const tabContents = document.querySelectorAll(".tab-content");
 
@@ -33,8 +36,18 @@ const responseHeaders = document.getElementById("responseHeaders");
 const responseBody = document.getElementById("responseBody");
 
 const statusCodeSelect = document.getElementById("statusCode");
-const testStatusBtn = document.getElementById("testStatusBtn");
 const statusLabInfo = document.getElementById("statusLabInfo");
+const testStatusBtn = document.getElementById("testStatusBtn");
+
+
+// Always retrieve the real selector from the HTML.
+function getStatusFileSelect() {
+    return document.querySelector("#statusFile");
+}
+
+function getStatusFileInfo() {
+    return document.querySelector("#statusFileInfo");
+}
 
 
 // --------------------------------------------------
@@ -43,180 +56,342 @@ const statusLabInfo = document.getElementById("statusLabInfo");
 
 const API_BASE = "http://localhost:8085/api/";
 
-const REFRESH_INTERVAL = 120000;
+// Uploaded files are requested directly at /uploads/<file>.
+const UPLOADS_BASE = "http://localhost:8085/uploads/";
 
-// ETag for the uploaded-files list.
+// Files expire after 120 seconds on the server, so the list must be
+// refreshed much more often than that. 304 responses are cheap.
+const REFRESH_INTERVAL = 5000;
+
 let listETag = null;
 
-// Separate ETags for manually requested resources.
 const resourceETags = new Map();
+
+let availableFiles = [];
+let cachedFiles = [];
+
+// File to auto-select right after an upload.
+let preferredFile = null;
+
+// Last file the Request Builder was prepared for.
+let lastSyncedFile = "";
 
 
 // --------------------------------------------------
-// HTTP STATUS DESCRIPTIONS
+// STATUS DESCRIPTIONS
 // --------------------------------------------------
 
 const statusDescriptions = {
     200: "OK - Request completed successfully.",
     201: "Created - Resource created successfully.",
+    202: "Accepted - Request accepted for processing.",
+    203: "Non-Authoritative Information - Response from an intermediary.",
     204: "No Content - Request completed without a response body.",
-    304: "Not Modified - The resource has not changed.",
-    400: "Bad Request - The request is invalid.",
-    404: "Not Found - The requested resource does not exist.",
-    405: "Method Not Allowed - This method is not supported.",
-    409: "Conflict - A resource with the same name already exists.",
-    413: "Content Too Large - The request exceeds the allowed size.",
-    202: "Accepted - The request has been accepted for processing.",
-    203: "Non-Authoritative Information - The response is from a transforming intermediary.",
     205: "Reset Content - Request completed; reset the document view.",
-    206: "Partial Content - The server returned the requested range.",
+    206: "Partial Content - Server returned part of the requested resource.",
     300: "Multiple Choices - Multiple representations are available.",
-    301: "Moved Permanently - The resource has a permanent new location.",
-    302: "Found - The resource is temporarily available at another location.",
+    301: "Moved Permanently - Resource has a permanent new location.",
+    302: "Found - Resource is temporarily available elsewhere.",
     303: "See Other - Retrieve the result from another URL.",
+    304: "Not Modified - The resource has not changed.",
     307: "Temporary Redirect - Repeat the request at another URL.",
-    308: "Permanent Redirect - The resource has a permanent new URL.",
+    308: "Permanent Redirect - Resource has a permanent new URL.",
+    400: "Bad Request - The request is invalid.",
     401: "Unauthorized - Authentication is required.",
     403: "Forbidden - The server refuses the request.",
+    404: "Not Found - Requested resource does not exist.",
+    405: "Method Not Allowed - This method is not supported.",
     406: "Not Acceptable - No acceptable representation is available.",
     407: "Proxy Authentication Required - Proxy authentication is required.",
     408: "Request Timeout - The server did not receive the request in time.",
-    410: "Gone - The resource is no longer available.",
-    414: "URI Too Long - The request URL is too long.",
-    415: "Unsupported Media Type - The request format is not supported.",
-    429: "Too Many Requests - The client sent too many requests.",
-    500: "Internal Server Error - An unexpected server error occurred.",
-    501: "Not Implemented - The server does not support this functionality.",
-    502: "Bad Gateway - The gateway received an invalid upstream response.",
-    503: "Service Unavailable - The service is temporarily unavailable.",
-    504: "Gateway Timeout - The gateway did not receive an upstream response in time.",
-    505: "HTTP Version Not Supported - The HTTP version is not supported."
+    409: "Conflict - A resource conflict occurred.",
+    410: "Gone - Resource is no longer available.",
+    413: "Content Too Large - Request exceeds the allowed size.",
+    414: "URI Too Long - Request URL is too long.",
+    415: "Unsupported Media Type - Request format is not supported.",
+    416: "Range Not Satisfiable - The requested range is invalid.",
+    429: "Too Many Requests - Client sent too many requests.",
+    500: "Internal Server Error - Unexpected server error.",
+    501: "Not Implemented - Server does not support this functionality.",
+    502: "Bad Gateway - Gateway received an invalid upstream response.",
+    503: "Service Unavailable - Service is temporarily unavailable.",
+    504: "Gateway Timeout - Gateway did not receive an upstream response in time.",
+    505: "HTTP Version Not Supported - HTTP version is not supported.",
+    507: "Insufficient Storage - Server cannot store the representation.",
+    508: "Loop Detected - Server detected a processing loop.",
+    511: "Network Authentication Required - Network access requires authentication."
 };
 
 
 // --------------------------------------------------
-// HELPER: DISPLAY RESPONSE
+// STATUS LAB SCENARIO DEFINITIONS
+// --------------------------------------------------
+
+function getStatusScenario(code, filename) {
+
+    // The request targets the uploaded file itself. The server decides the
+    // status from the method, headers and body prepared below.
+    // Without a selected file, the generic fixture URL is used instead.
+    const url = filename
+        ? `${UPLOADS_BASE}${encodeURIComponent(filename)}`
+        : `${API_BASE}status-lab/${code}`;
+
+    const name = filename || null;
+
+    // A fixture request: the X-Demo-Status header tells the server which
+    // status to answer with. The uploaded file is never changed or deleted.
+    const fixture = (method, extraHeaders = {}, body = null, contentType = null) => {
+
+        const hasBody = body !== null;
+
+        return {
+            method,
+            headers: {
+                "Accept": "application/json",
+                ...(hasBody
+                    ? { "Content-Type": contentType || "application/json" }
+                    : {}),
+                "X-Demo-Status": String(code),
+                ...extraHeaders
+            },
+            body: !hasBody
+                ? ""
+                : typeof body === "string"
+                    ? body
+                    : JSON.stringify(body, null, 4),
+            explanation:
+                `${statusDescriptions[code]} ` +
+                `The X-Demo-Status: ${code} header selects this response. ` +
+                "Your uploaded file is not modified."
+        };
+    };
+
+    const scenarios = {
+
+        // --- Real file behaviour: no fixture header needed ---
+
+        200: {
+            method: "GET",
+            headers: { "Accept": "*/*" },
+            body: "",
+            explanation:
+                "200: A plain GET on the uploaded file. " +
+                "No special header is needed."
+        },
+
+        206: {
+            method: "GET",
+            headers: {
+                "Accept": "*/*",
+                "Range": "bytes=0-99"
+            },
+            body: "",
+            explanation:
+                "206: The Range header makes the server return only " +
+                "bytes 0-99 of the uploaded file."
+        },
+
+        304: {
+            method: "GET",
+            headers: {
+                "Accept": "*/*",
+                "If-None-Match": "*"
+            },
+            body: "",
+            explanation:
+                "304: The If-None-Match header matches the file's ETag, " +
+                "so the server answers without a body."
+        },
+
+        405: {
+            method: "POST",
+            headers: {
+                "Accept": "application/json",
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                action: "unsupported-method",
+                file: name
+            }, null, 4),
+            explanation:
+                "405: An upload URL accepts GET, HEAD, PUT and DELETE only. " +
+                "A POST is refused. Change the method to GET to get the file."
+        },
+
+        // --- Fixture responses: selected with X-Demo-Status ---
+
+        202: fixture("POST", {}, { file: name, action: "process" }),
+
+        203: fixture("GET", { "X-Demo-Intermediary": "RocketBrowser" }),
+
+        204: fixture("DELETE"),
+
+        205: fixture("POST", {}, { action: "reset", file: name }),
+
+        300: fixture("GET"),
+
+        301: fixture("GET", { "Accept": "*/*" }),
+
+        302: fixture("GET", { "Accept": "*/*" }),
+
+        303: fixture("POST", {}, { action: "submit", file: name }),
+
+        307: fixture("GET", { "Accept": "*/*" }),
+
+        308: fixture("GET", { "Accept": "*/*" }),
+
+        400: fixture("POST", {}, "{ invalid JSON"),
+
+        401: fixture("GET"),
+
+        403: fixture("GET", { "X-Demo-Access": "denied" }),
+
+        406: fixture("GET", { "Accept": "application/xml" }),
+
+        407: fixture("GET"),
+
+        408: fixture("GET", { "X-Demo-Timeout": "true" }),
+
+        409: fixture("POST", {}, {
+            action: "create",
+            file: name || "example.txt",
+            conflict: true
+        }),
+
+        410: fixture("GET"),
+
+        413: fixture("POST", {}, {
+            file: name,
+            simulatedSize: "larger-than-allowed"
+        }),
+
+        414: fixture("GET", { "X-Demo-Long-URI": "true" }),
+
+        415: fixture(
+            "POST",
+            {},
+            `<file>\n` +
+            `    <name>${name || "example.txt"}</name>\n` +
+            `    <action>upload</action>\n` +
+            `</file>`,
+            "application/xml"
+        ),
+
+        429: fixture("GET", { "X-Demo-Rate-Limit": "exceeded" }),
+
+        500: fixture("GET"),
+
+        501: fixture("POST", {}, {
+            action: "unsupported-feature",
+            file: name
+        }),
+
+        502: fixture("GET"),
+
+        503: fixture("GET", { "X-Demo-Maintenance": "true" }),
+
+        504: fixture("GET", { "X-Demo-Gateway-Timeout": "true" }),
+
+        505: fixture("GET", { "X-Demo-HTTP-Version": "HTTP/9.9" }),
+
+        507: fixture("PUT", {}, {
+            file: name,
+            action: "simulate-storage-limit"
+        }),
+
+        508: fixture("GET", { "X-Demo-Loop": "true" }),
+
+        511: fixture("GET")
+    };
+
+    const scenario = scenarios[code];
+
+    return scenario ? { url, ...scenario } : null;
+}
+
+
+// --------------------------------------------------
+// DISPLAY RESPONSE
 // --------------------------------------------------
 
 function displayResponse(response, bodyText, elapsedTime, size) {
 
-    if (responseStatus) {
-        responseStatus.textContent =
-            `${response.status} ${response.statusText}`;
-    }
+    responseStatus.textContent =
+        `${response.status} ${response.statusText}`;
 
-    if (statusDescription) {
-        statusDescription.textContent =
-            statusDescriptions[response.status] ||
-            "HTTP response received.";
-    }
+    statusDescription.textContent =
+        statusDescriptions[response.status] ||
+        "HTTP response received.";
 
-    if (responseTime) {
-        responseTime.textContent = `${elapsedTime.toFixed(2)} ms`;
-    }
+    responseTime.textContent =
+        `${elapsedTime.toFixed(2)} ms`;
 
-    if (responseSize) {
-        responseSize.textContent = `${size} bytes`;
-    }
-
-    // Display only useful response headers.
-    const usefulHeaders = [
-        "content-type",
-        "content-length",
-        "etag",
-        "last-modified",
-        "cache-control",
-        "allow",
-        "location",
-        "content-disposition",
-        "www-authenticate",
-        "proxy-authenticate",
-        "retry-after",
-        "content-range",
-        "accept-ranges"
-    ];
+    responseSize.textContent =
+        `${size} bytes`;
 
     const displayedHeaders = [];
 
     response.headers.forEach((value, key) => {
-        if (usefulHeaders.includes(key.toLowerCase())) {
-            displayedHeaders.push(`${key}: ${value}`);
-        }
+        displayedHeaders.push(`${key}: ${value}`);
     });
 
-    if (responseHeaders) {
-        responseHeaders.textContent =
-            displayedHeaders.length > 0
-                ? displayedHeaders.join("\n")
-                : "No relevant response headers.";
+    responseHeaders.textContent =
+        displayedHeaders.length
+            ? displayedHeaders.join("\n")
+            : "No accessible response headers.";
+
+    if (response.status === 304) {
+
+        responseBody.textContent =
+            "304 Not Modified.\n\n" +
+            "The server confirms that the selected representation " +
+            "has not changed. The client can reuse its cached representation.";
+
+        return;
     }
 
-    if (responseBody) {
+    if (!bodyText) {
+        responseBody.textContent = "No response body.";
+        return;
+    }
 
-        if (response.status === 304) {
-            responseBody.textContent =
-                "Not Modified.\n\n" +
-                "The server confirms that this resource has not changed. " +
-                "Your previously retrieved representation is still valid.";
-        }
-
-        else if (bodyText) {
-            try {
-                const json = JSON.parse(bodyText);
-                responseBody.textContent = JSON.stringify(json, null, 4);
-            } catch {
-                responseBody.textContent = bodyText;
-            }
-        }
-
-        else {
-            responseBody.textContent = "No response body.";
-        }
+    try {
+        responseBody.textContent =
+            JSON.stringify(JSON.parse(bodyText), null, 4);
+    } catch {
+        responseBody.textContent = bodyText;
     }
 }
 
 
 // --------------------------------------------------
-// HELPER: DISPLAY CLIENT-SIDE ERROR
+// DISPLAY ERROR
 // --------------------------------------------------
 
 function displayError(message) {
 
-    if (responseStatus) {
-        responseStatus.textContent = "Request Error";
-    }
+    responseStatus.textContent = "Request Error";
 
-    if (statusDescription) {
-        statusDescription.textContent = "The request could not be completed.";
-    }
+    statusDescription.textContent =
+        "The request could not be completed.";
 
-    if (responseHeaders) {
-        responseHeaders.textContent = "No response headers.";
-    }
+    responseHeaders.textContent = "No response headers.";
+    responseBody.textContent = message;
 
-    if (responseBody) {
-        responseBody.textContent = message;
-    }
-
-    if (responseTime) {
-        responseTime.textContent = "-";
-    }
-
-    if (responseSize) {
-        responseSize.textContent = "-";
-    }
+    responseTime.textContent = "-";
+    responseSize.textContent = "-";
 }
 
 
 // --------------------------------------------------
-// REQUEST HEADERS
+// PARSE REQUEST HEADERS
 // --------------------------------------------------
 
 function getRequestHeaders() {
 
     const headers = new Headers();
 
-    if (!requestHeaders || !requestHeaders.value.trim()) {
+    if (!requestHeaders.value.trim()) {
         return headers;
     }
 
@@ -231,9 +406,7 @@ function getRequestHeaders() {
         const separator = line.indexOf(":");
 
         if (separator === -1) {
-            throw new Error(
-                `Invalid header format: ${line}`
-            );
+            throw new Error(`Invalid header format: ${line}`);
         }
 
         const name = line.substring(0, separator).trim();
@@ -251,7 +424,7 @@ function getRequestHeaders() {
 
 
 // --------------------------------------------------
-// MANUAL HTTP REQUEST
+// MANUAL REQUEST SENDER
 // --------------------------------------------------
 
 async function sendRequest() {
@@ -273,29 +446,31 @@ async function sendRequest() {
         return;
     }
 
-    // Automatically send the previous ETag for repeated GET requests.
+    // Automatic ETag support for repeated GET requests.
+    // Skipped for Status Lab fixtures: an automatic If-None-Match would
+    // turn a 200 or 206 demonstration into a 304 on the second click.
+    const isStatusLab =
+        url.includes("/status-lab/") || url.includes("/uploads/");
     const savedETag = resourceETags.get(url);
 
     if (
         method === "GET" &&
         savedETag &&
+        !isStatusLab &&
         !headers.has("If-None-Match")
     ) {
         headers.set("If-None-Match", savedETag);
     }
 
     const options = {
-        method: method,
-        headers: headers,
-        cache: "no-store"
+        method,
+        headers,
+        cache: "no-store",
+        redirect: "follow"
     };
 
-    // GET and HEAD requests do not send a request body.
-    // DELETE/PATCH bodies are sent if entered.
     if (
-        method !== "GET" &&
-        method !== "HEAD" &&
-        requestBody &&
+        !["GET", "HEAD"].includes(method) &&
         requestBody.value.trim() !== ""
     ) {
         options.body = requestBody.value;
@@ -303,30 +478,24 @@ async function sendRequest() {
 
     const startTime = performance.now();
 
-    if (sendBtn) {
-        sendBtn.disabled = true;
-        sendBtn.textContent = "Sending...";
-    }
+    sendBtn.disabled = true;
+    sendBtn.textContent = "Sending...";
 
     try {
 
         const response = await fetch(url, options);
 
-        const endTime = performance.now();
-        const elapsedTime = endTime - startTime;
-
         const bodyText = await response.text();
 
+        const elapsedTime = performance.now() - startTime;
         const size = new Blob([bodyText]).size;
 
-        // Save the new ETag for the next GET request.
         const newETag = response.headers.get("ETag");
 
-        if (newETag) {
+        if (newETag && !isStatusLab) {
             resourceETags.set(url, newETag);
         }
 
-        // If the resource no longer exists, discard its old ETag.
         if (response.status === 404) {
             resourceETags.delete(url);
         }
@@ -342,66 +511,138 @@ async function sendRequest() {
 
         displayError(
             `Network error: ${error.message}\n\n` +
-            "Check that Nginx and the Python server are running."
+            "Check that Nginx and the Python backend are running."
         );
 
     } finally {
 
-        if (sendBtn) {
-            sendBtn.disabled = false;
-            sendBtn.textContent = "Send Request";
-        }
+        sendBtn.disabled = false;
+        sendBtn.textContent = "Send Request";
     }
 }
 
 
 // --------------------------------------------------
-// HTTP STATUS LAB
+// PREPARE STATUS REQUEST
+// --------------------------------------------------
+
+function prepareStatusRequest() {
+
+    const code = Number(statusCodeSelect.value);
+
+    if (!code) {
+
+        statusLabInfo.textContent =
+            "Select an HTTP status first.";
+
+        return;
+    }
+
+    const selector = getStatusFileSelect();
+
+    if (!selector) {
+
+        statusLabInfo.textContent =
+            "Error: HTML element #statusFile was not found.";
+
+        console.error("Missing #statusFile element.");
+
+        return;
+    }
+
+    const filename = selector.value;
+
+    // Remember which file this request was built for.
+    lastSyncedFile = filename;
+
+    const fileRequiredStatuses = [
+        200, 206, 301, 302, 303, 304, 307, 308
+    ];
+
+    if (fileRequiredStatuses.includes(code) && !filename) {
+
+        statusLabInfo.textContent =
+            `Status ${code} needs an uploaded file. Select one first.`;
+
+        return;
+    }
+
+    const scenario = getStatusScenario(code, filename);
+
+    if (!scenario) {
+
+        statusLabInfo.textContent =
+            "No example request is configured for this status.";
+
+        return;
+    }
+
+    // Prepare the request builder without sending anything.
+    methodSelect.value = scenario.method;
+    urlInput.value = scenario.url;
+
+    requestHeaders.value = Object.entries(scenario.headers)
+        .map(([name, value]) => `${name}: ${value}`)
+        .join("\n");
+
+    requestBody.value = scenario.body;
+
+    updateBodyAvailability();
+
+    activateTab("headers");
+
+    statusLabInfo.textContent =
+        `${scenario.explanation}\n\n` +
+        "Example prepared. You can edit the method, URL, headers or body. " +
+        "Click Test Status when ready.";
+
+    responseStatus.textContent = "Ready";
+
+    statusDescription.textContent =
+        `Status ${code} example prepared. Request not sent yet.`;
+}
+
+
+// --------------------------------------------------
+// TEST CURRENT STATUS REQUEST
 // --------------------------------------------------
 
 async function testStatusCode() {
 
     const code = Number(statusCodeSelect.value);
-    const testURL = `${API_BASE}status-lab/${code}`;
+
+    if (!code) {
+        displayError("Select a status code first.");
+        return;
+    }
+
+    if (!urlInput.value.trim()) {
+        displayError("The Request Builder URL is empty.");
+        return;
+    }
+
+    // IMPORTANT:
+    // Do not regenerate the scenario here.
+    // Send the exact current Request Builder values.
 
     if (statusLabInfo) {
+
         statusLabInfo.textContent =
-            `Sending a controlled ${code} test response...`;
-    }
-
-    // Fetch automatically follows redirects. The final response is shown
-    // here; inspect DevTools > Network for the original 3xx response.
-    if (urlInput) {
-        urlInput.value = testURL;
-    }
-
-    if (methodSelect) {
-        methodSelect.value = "GET";
-        updateBodyAvailability();
-    }
-
-    if (requestHeaders) {
-        requestHeaders.value = "";
-    }
-
-    if (requestBody) {
-        requestBody.value = "";
+            `Sending your current request for the selected ${code} example...`;
     }
 
     await sendRequest();
 
-    if (statusLabInfo) {
+    if ([301, 302, 303, 307, 308].includes(code)) {
 
-        if ([301, 302, 303, 307, 308].includes(code)) {
-            statusLabInfo.textContent =
-                `${code} redirect test sent. Fetch follows redirects automatically, ` +
-                `so the Response panel may show the destination response. ` +
-                `Open DevTools > Network and select the status-lab request ` +
-                `to see the original ${code}.`;
-        } else {
-            statusLabInfo.textContent =
-                `Status ${code} test completed. Check the Response panel and response headers.`;
-        }
+        statusLabInfo.textContent =
+            "Redirect test sent. Fetch follows redirects automatically. " +
+            "Open DevTools > Network to inspect the original redirect response.";
+
+    } else {
+
+        statusLabInfo.textContent =
+            "Test request sent. The current Request Builder values were used.";
     }
 }
 
@@ -412,11 +653,10 @@ async function testStatusCode() {
 
 async function uploadFiles() {
 
-    if (!fileInput || !fileInput.files.length) {
+    if (!fileInput.files.length) {
 
-        if (uploadMessage) {
-            uploadMessage.textContent = "Please select at least one file.";
-        }
+        uploadMessage.textContent =
+            "Please select at least one file.";
 
         return;
     }
@@ -427,14 +667,10 @@ async function uploadFiles() {
         formData.append("files", file);
     }
 
-    if (uploadBtn) {
-        uploadBtn.disabled = true;
-        uploadBtn.textContent = "Uploading...";
-    }
+    uploadBtn.disabled = true;
+    uploadBtn.textContent = "Uploading...";
 
-    if (uploadMessage) {
-        uploadMessage.textContent = "Uploading files...";
-    }
+    uploadMessage.textContent = "Uploading files...";
 
     const startTime = performance.now();
 
@@ -449,60 +685,178 @@ async function uploadFiles() {
             }
         );
 
-        const endTime = performance.now();
-        const elapsedTime = endTime - startTime;
-
         const bodyText = await response.text();
-
-        const size = new Blob([bodyText]).size;
 
         displayResponse(
             response,
             bodyText,
-            elapsedTime,
-            size
+            performance.now() - startTime,
+            new Blob([bodyText]).size
         );
 
         if (response.ok) {
 
-            if (uploadMessage) {
-                uploadMessage.textContent =
-                    "Upload successful. Files expire after 120 seconds.";
-            }
+            uploadMessage.textContent =
+                "Upload successful. Refreshing uploaded files.";
 
-            // Clear old ETags because the server's resources have changed.
             listETag = null;
             resourceETags.clear();
 
             fileInput.value = "";
 
-            // Refresh the server file list.
+            // Auto-select the first uploaded file in the Status Lab.
+            try {
+
+                const result = JSON.parse(bodyText);
+
+                if (result.uploaded && result.uploaded.length) {
+                    preferredFile = result.uploaded[0].name;
+                }
+
+            } catch {
+                // Ignore a response that is not JSON.
+            }
+
             await refreshFiles();
 
         } else {
 
-            if (uploadMessage) {
-                uploadMessage.textContent =
-                    "Upload failed. Check the Response panel.";
-            }
+            uploadMessage.textContent =
+                "Upload failed. Check the Response panel.";
         }
 
     } catch (error) {
 
-        if (uploadMessage) {
-            uploadMessage.textContent =
-                `Upload error: ${error.message}`;
-        }
+        uploadMessage.textContent =
+            `Upload error: ${error.message}`;
 
         displayError(`Upload error: ${error.message}`);
 
     } finally {
 
-        if (uploadBtn) {
-            uploadBtn.disabled = false;
-            uploadBtn.textContent = "Upload Files";
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = "Upload Files";
+    }
+}
+
+
+// --------------------------------------------------
+// UPDATE STATUS FILE SELECTOR
+// --------------------------------------------------
+
+function updateStatusFileSelector(files) {
+
+    const selector = getStatusFileSelect();
+    const info = getStatusFileInfo();
+
+    if (!selector) {
+
+        console.error(
+            "STATUS LAB ERROR: No HTML element with id='statusFile' exists."
+        );
+
+        if (statusLabInfo) {
+            statusLabInfo.textContent =
+                "Error: Status Lab file selector was not found in HTML.";
+        }
+
+        return;
+    }
+
+    if (document.querySelectorAll("#statusFile").length > 1) {
+
+        console.warn(
+            "More than one element has id='statusFile'. " +
+            "There should be only one."
+        );
+    }
+
+    const validFiles = (Array.isArray(files) ? files : [])
+        .filter(file => file && file.name);
+
+    const previousSelection = selector.value;
+
+    // Rebuild the option list from the backend list.
+    selector.replaceChildren(
+        new Option("Select an uploaded file...", "")
+    );
+
+    for (const file of validFiles) {
+
+        selector.appendChild(
+            new Option(
+                `${file.name} (${file.size ?? 0} bytes)`,
+                file.name
+            )
+        );
+    }
+
+    const exists = name =>
+        Boolean(name) && validFiles.some(file => file.name === name);
+
+    // Selection priority:
+    // 1. A file that was just uploaded
+    // 2. The file the user already selected
+    // 3. The newest available file
+    // 4. Nothing
+    if (exists(preferredFile)) {
+
+        selector.value = preferredFile;
+
+    } else if (exists(previousSelection)) {
+
+        selector.value = previousSelection;
+
+    } else if (validFiles.length > 0) {
+
+        selector.value = validFiles.reduce(
+            (newest, file) =>
+                (file.modified ?? 0) > (newest.modified ?? 0)
+                    ? file
+                    : newest
+        ).name;
+
+    } else {
+
+        selector.value = "";
+    }
+
+    preferredFile = null;
+
+    const selectedFile = selector.value;
+
+    if (info) {
+
+        if (validFiles.length === 0) {
+
+            info.textContent =
+                "No uploaded files available. Upload a file first.";
+
+        } else {
+
+            info.textContent =
+                `[script v4] ${validFiles.length} file(s) loaded. ` +
+                `Selected: ${selectedFile}. ` +
+                `Files expire after 120 seconds.`;
         }
     }
+
+    // Rebuild the Request Builder ONLY when the selected file changed.
+    // This keeps polling from overwriting what the user is editing.
+    if (selectedFile !== lastSyncedFile) {
+
+        lastSyncedFile = selectedFile;
+
+        if (Number(statusCodeSelect.value)) {
+            prepareStatusRequest();
+        }
+    }
+
+    console.log("ROCKETBROWSER FILE SYNCHRONIZATION:", {
+        backendFiles: validFiles,
+        optionCount: selector.options.length,
+        selectedFile
+    });
 }
 
 
@@ -512,22 +866,23 @@ async function uploadFiles() {
 
 function displayFiles(files) {
 
-    if (!fileList) {
-        return;
-    }
+    availableFiles = Array.isArray(files) ? files : [];
 
     fileList.replaceChildren();
 
-    if (!files || files.length === 0) {
+    if (availableFiles.length === 0) {
 
-        const emptyMessage = document.createElement("p");
-        emptyMessage.textContent = "No files currently stored on the server.";
+        const message = document.createElement("p");
 
-        fileList.appendChild(emptyMessage);
+        message.textContent =
+            "No files currently stored on the server.";
+
+        fileList.appendChild(message);
+
         return;
     }
 
-    for (const file of files) {
+    for (const file of availableFiles) {
 
         const item = document.createElement("div");
         item.className = "file-item";
@@ -545,21 +900,21 @@ function displayFiles(files) {
         details.appendChild(size);
 
         const getButton = document.createElement("button");
-        getButton.textContent = "GET";
+
         getButton.type = "button";
+        getButton.textContent = "GET";
 
         getButton.addEventListener("click", () => {
 
-            const fileURL =
-                `${API_BASE}files/${encodeURIComponent(file.name)}`;
+            methodSelect.value = "GET";
 
-            if (methodSelect) {
-                methodSelect.value = "GET";
-            }
+            urlInput.value =
+                `${UPLOADS_BASE}${encodeURIComponent(file.name)}`;
 
-            if (urlInput) {
-                urlInput.value = fileURL;
-            }
+            requestHeaders.value = "Accept: */*";
+            requestBody.value = "";
+
+            updateBodyAvailability();
 
             sendRequest();
         });
@@ -573,7 +928,7 @@ function displayFiles(files) {
 
 
 // --------------------------------------------------
-// AUTOMATIC FILE LIST REFRESH + ETAG
+// REFRESH FILES WITH ETAG + STATUS LAB SYNCHRONIZATION
 // --------------------------------------------------
 
 async function refreshFiles() {
@@ -588,22 +943,22 @@ async function refreshFiles() {
 
     try {
 
-        const response = await fetch(
-            url,
-            {
-                method: "GET",
-                headers: headers,
-                cache: "no-store"
-            }
-        );
+        const response = await fetch(url, {
+            method: "GET",
+            headers,
+            cache: "no-store"
+        });
 
-        // The list has not changed.
+        // No change on the server.
+        // Reuse the previously cached list.
         if (response.status === 304) {
 
-            if (cacheInfo) {
-                cacheInfo.textContent =
-                    "304 Not Modified - File list unchanged.";
-            }
+            displayFiles(cachedFiles);
+
+            updateStatusFileSelector(cachedFiles);
+
+            cacheInfo.textContent =
+                `304 Not Modified - ${cachedFiles.length} file(s) unchanged.`;
 
             return;
         }
@@ -614,56 +969,57 @@ async function refreshFiles() {
 
         const data = await response.json();
 
+        if (!Array.isArray(data.files)) {
+
+            throw new Error(
+                "Invalid API response: expected data.files to be an array."
+            );
+        }
+
         listETag = response.headers.get("ETag");
 
-        displayFiles(data.files);
+        // Save the exact list returned by the backend.
+        cachedFiles = data.files;
 
-        if (cacheInfo) {
-            cacheInfo.textContent =
-                `200 OK - File list updated. ${data.files.length} file(s) found.`;
-        }
+        // Update Server Files.
+        displayFiles(cachedFiles);
+
+        // Update HTTP Status Lab.
+        updateStatusFileSelector(cachedFiles);
+
+        cacheInfo.textContent =
+            `200 OK - File list updated. ${cachedFiles.length} file(s) found.`;
 
     } catch (error) {
 
-        if (cacheInfo) {
-            cacheInfo.textContent =
-                `Could not refresh files: ${error.message}`;
-        }
+        console.error("File refresh/synchronization error:", error);
+
+        cacheInfo.textContent =
+            `Could not refresh files: ${error.message}`;
     }
 }
 
 
 // --------------------------------------------------
-// REQUEST METHOD BODY CONTROL
+// REQUEST BODY AVAILABILITY
 // --------------------------------------------------
 
 function updateBodyAvailability() {
 
-    if (!methodSelect || !requestBody) {
-        return;
-    }
-
     const method = methodSelect.value;
 
-    // Fetch API does not permit request bodies with GET or HEAD.
-    // Bodies are enabled for POST, PUT, PATCH, DELETE and OPTIONS.
-    const bodyAllowed = !["GET", "HEAD"].includes(method);
+    const bodyAllowed =
+        !["GET", "HEAD"].includes(method);
 
     requestBody.disabled = !bodyAllowed;
 
     if (!bodyAllowed) {
+
         requestBody.placeholder =
-            `${method} requests must not contain a request body.`;
-    } else if (method === "DELETE") {
-        requestBody.placeholder =
-            "Optional: this server deletes the file identified by the URL; the body is ignored.";
-    } else if (method === "PATCH") {
-        requestBody.placeholder =
-            "Enter a patch document. The current server demonstrates PATCH by echoing the request.";
-    } else if (method === "OPTIONS") {
-        requestBody.placeholder =
-            "Optional. Standard OPTIONS testing normally does not require a body.";
+            `${method} requests cannot contain a request body.`;
+
     } else {
+
         requestBody.placeholder =
             `Enter the ${method} request body...`;
     }
@@ -671,19 +1027,25 @@ function updateBodyAvailability() {
 
 
 // --------------------------------------------------
-// HEADERS / BODY TAB SWITCHING
+// TABS
 // --------------------------------------------------
 
 function activateTab(tabName) {
 
-    tabButtons.forEach((button) => {
-        const isActive = button.dataset.tab === tabName;
-        button.classList.toggle("active", isActive);
+    tabButtons.forEach(button => {
+
+        button.classList.toggle(
+            "active",
+            button.dataset.tab === tabName
+        );
     });
 
-    tabContents.forEach((content) => {
-        const isActive = content.id === tabName;
-        content.classList.toggle("active", isActive);
+    tabContents.forEach(content => {
+
+        content.classList.toggle(
+            "active",
+            content.id === tabName
+        );
     });
 }
 
@@ -692,34 +1054,61 @@ function activateTab(tabName) {
 // EVENT LISTENERS
 // --------------------------------------------------
 
-if (sendBtn) {
-    sendBtn.addEventListener("click", sendRequest);
+sendBtn.addEventListener("click", sendRequest);
+
+uploadBtn.addEventListener("click", uploadFiles);
+
+refreshBtn.addEventListener("click", refreshFiles);
+
+testStatusBtn.addEventListener("click", testStatusCode);
+
+
+// Selecting a status prepares an example.
+// It does not execute the request.
+statusCodeSelect.addEventListener(
+    "change",
+    prepareStatusRequest
+);
+
+
+// Changing the selected file rebuilds the example (and the URL).
+const statusFileSelect = getStatusFileSelect();
+
+if (statusFileSelect) {
+
+    statusFileSelect.addEventListener("change", () => {
+
+        lastSyncedFile = statusFileSelect.value;
+
+        if (Number(statusCodeSelect.value)) {
+            prepareStatusRequest();
+        }
+    });
 }
 
-if (uploadBtn) {
-    uploadBtn.addEventListener("click", uploadFiles);
-}
 
-if (refreshBtn) {
-    refreshBtn.addEventListener("click", refreshFiles);
-}
+methodSelect.addEventListener(
+    "change",
+    updateBodyAvailability
+);
 
-if (testStatusBtn) {
-    testStatusBtn.addEventListener("click", testStatusCode);
-}
 
-tabButtons.forEach((button) => {
+tabButtons.forEach(button => {
+
     button.addEventListener("click", () => {
+
         activateTab(button.dataset.tab);
     });
 });
 
-if (methodSelect) {
-    methodSelect.addEventListener(
-        "change",
-        updateBodyAvailability
-    );
-}
+
+// Refresh immediately when the user returns to this browser tab.
+document.addEventListener("visibilitychange", () => {
+
+    if (!document.hidden) {
+        refreshFiles();
+    }
+});
 
 
 // --------------------------------------------------
@@ -728,8 +1117,13 @@ if (methodSelect) {
 
 updateBodyAvailability();
 
-// Load the file list when the page opens.
+// Load files immediately.
 refreshFiles();
 
-// Check the file list every 2 minutes.
+// Keep the file list and Status Lab selector synchronized.
 setInterval(refreshFiles, REFRESH_INTERVAL);
+
+
+// --------------------------------------------------
+// END OF ROCKETBROWSER SCRIPT
+// --------------------------------------------------

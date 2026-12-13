@@ -1,0 +1,43 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Runtime cache
+Backend/cache/
+cache/
+
+# Uploaded files and metadata
+nginx/storage/uploads/*
+!nginx/storage/uploads/.gitkeep
+nginx/storage/upload_metadata.json
+
+# Nginx runtime files
+nginx/logs/
+nginx/temp/
+
+# Local Nginx installation files
+nginx/nginx.exe
+nginx/docs/
+nginx/html/
+nginx/contrib/
+nginx/scripts/
+nginx/conf/backups/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.log
+*.tmp

@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/svg+xml" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/svgs/solid/rocket.svg">
+    <link rel="icon" type="image/svg+xml"
+          href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/svgs/solid/rocket.svg">
     <title>RocketBrowser</title>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -19,7 +20,6 @@
 
 <main>
 
-    <!-- MANUAL HTTP REQUEST BUILDER -->
     <section class="panel">
         <h2>Request builder</h2>
 
@@ -41,7 +41,7 @@
                 placeholder="Enter request URL"
             >
 
-            <button id="sendBtn">Send Request</button>
+            <button id="sendBtn" type="button">Send Request</button>
         </div>
 
         <div class="tabs">
@@ -66,7 +66,6 @@
         </div>
     </section>
 
-    <!-- FILE UPLOAD -->
     <section class="panel">
         <h2>File Upload</h2>
 
@@ -82,41 +81,60 @@
             accept=".html,.htm,.txt,.png,.jpg,.jpeg,.webp"
         >
 
-        <button id="uploadBtn">Upload Files</button>
-        <p id="uploadMessage">Select files to upload :D</p>
+        <button id="uploadBtn" type="button">Upload Files</button>
+        <p id="uploadMessage">Select files to upload.</p>
     </section>
 
-    <!-- SERVER FILES AND AUTOMATIC CACHE -->
     <section class="panel">
         <div class="section-heading">
             <h2>Server Files</h2>
-            <button id="refreshBtn">Refresh Now!</button>
+            <button id="refreshBtn" type="button">Refresh Now!</button>
         </div>
 
-        <p id="cacheInfo">Automatic refresh every 2 minutes :D</p>
+        <p id="cacheInfo">Automatic refresh every 2 minutes.</p>
         <div id="fileList">Loading files...</div>
     </section>
 
-    <!-- HTTP STATUS LAB -->
     <section class="panel">
         <h2>HTTP Status Lab</h2>
+
         <p>
-            Generate controlled test responses from the RocketBrowser server.
-            These are test fixtures, not the behavior of a real production API.
+            Select a status to prepare an example request using your uploaded
+            files. You can edit the prepared method, URL, headers and body
+            before sending it.
         </p>
+
+        <label for="statusFile">Uploaded file to use in the test</label>
+
+        <select id="statusFile">
+            <option value="">Select an uploaded file...</option>
+        </select>
+
+        <p id="statusFileInfo">
+            Upload a file and select it here.
+        </p>
+
+        <label for="statusCode">HTTP status to demonstrate</label>
 
         <div class="request-line">
             <select id="statusCode">
+                <option value="">Select a status...</option>
+
+                <option value="200">200 - OK</option>
                 <option value="202">202 - Accepted</option>
                 <option value="203">203 - Non-Authoritative Information</option>
+                <option value="204">204 - No Content</option>
                 <option value="205">205 - Reset Content</option>
                 <option value="206">206 - Partial Content</option>
+
                 <option value="300">300 - Multiple Choices</option>
                 <option value="301">301 - Moved Permanently</option>
                 <option value="302">302 - Found</option>
                 <option value="303">303 - See Other</option>
+                <option value="304">304 - Not Modified</option>
                 <option value="307">307 - Temporary Redirect</option>
                 <option value="308">308 - Permanent Redirect</option>
+
                 <option value="400">400 - Bad Request</option>
                 <option value="401">401 - Unauthorized</option>
                 <option value="403">403 - Forbidden</option>
@@ -130,38 +148,48 @@
                 <option value="414">414 - URI Too Long</option>
                 <option value="415">415 - Unsupported Media Type</option>
                 <option value="429">429 - Too Many Requests</option>
+
                 <option value="500">500 - Internal Server Error</option>
                 <option value="501">501 - Not Implemented</option>
                 <option value="502">502 - Bad Gateway</option>
                 <option value="503">503 - Service Unavailable</option>
                 <option value="504">504 - Gateway Timeout</option>
                 <option value="505">505 - HTTP Version Not Supported</option>
+                <option value="507">507 - Insufficient Storage</option>
+                <option value="508">508 - Loop Detected</option>
+                <option value="511">511 - Network Authentication Required</option>
             </select>
+
             <button id="testStatusBtn" type="button">Test Status</button>
         </div>
 
         <p id="statusLabInfo">
-            Choose a status and click Test Status. Redirect responses are followed automatically by browser Fetch;
-            inspect their original status in DevTools &gt; Network.
-        </p>
-        <p>
-            304 is tested through the real ETag workflow: send GET to an existing file twice.
-            The second unchanged request should return 304. Statuses 200, 201, 204, 404 and 409
-            can also be produced by the normal file operations.
+            Selecting a status prepares an example. Click Test Status when
+            you are ready to send your edited request.
         </p>
     </section>
 
-    <!-- HTTP RESPONSE -->
     <section class="panel">
         <h2>Response</h2>
 
         <div class="response-metrics">
-            <div><span>Status</span><strong id="responseStatus">Waiting</strong></div>
-            <div><span>Time</span><strong id="responseTime">--</strong></div>
-            <div><span>Size</span><strong id="responseSize">--</strong></div>
+            <div>
+                <span>Status</span>
+                <strong id="responseStatus">Waiting</strong>
+            </div>
+
+            <div>
+                <span>Time</span>
+                <strong id="responseTime">--</strong>
+            </div>
+
+            <div>
+                <span>Size</span>
+                <strong id="responseSize">--</strong>
+            </div>
         </div>
 
-        <p id="statusDescription">Send a request to see the response</p>
+        <p id="statusDescription">Send a request to see the response.</p>
 
         <h3>Response Headers</h3>
         <pre id="responseHeaders">No response headers</pre>
