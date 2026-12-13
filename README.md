@@ -1,10 +1,20 @@
-\# RocketBrowser 
-
-\### HTTP/1.1 Testing Application
+\#RocketBrowser
 
 
 
-RocketBrowser is a web-based application designed to experiment with the HTTP/1.1 protocol. It provides an interface for sending HTTP requests, inspecting server responses, managing uploaded files, and testing HTTP status codes.
+\*\*RocketBrowser\*\* is a small web application for experimenting with \*\*HTTP/1.1\*\*.
+
+Build a request, send it, and inspect the status code, headers, timing and body of the response.
+
+It also includes file upload, ETag-based caching and an \*\*HTTP Status Lab\*\* that triggers real status codes on your uploaded files.
+
+
+
+> Educational mini-project: browser (HTML/CSS/JS) → \*\*Nginx\*\* (port 8085) → \*\*Python `http.server`\*\* backend (port 5000).
+
+
+
+\---
 
 
 
@@ -12,145 +22,17 @@ RocketBrowser is a web-based application designed to experiment with the HTTP/1.
 
 
 
-\### 1. HTTP Request Builder
+\- \*\*Request Builder\*\*: GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS with custom headers and body.
 
-\- Supports GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS.
+\- \*\*Response viewer\*\*: status code and description, response time, size, headers and body.
 
-\- Allows users to enter custom URLs.
+\- \*\*File upload\*\*: HTML, TXT, PNG, JPG, JPEG and WEBP files, up to 10 MB each.
 
-\- Supports custom request headers and request bodies.
+\- \*\*Automatic expiry\*\*: uploaded files are deleted after \*\*120 seconds\*\*.
 
-\- Displays response status, description, headers, body, response time and response size.
+\- \*\*Caching\*\*: `ETag` / `If-None-Match` validation (`304 Not Modified`), plus `Range` requests (`206 Partial Content`).
 
-
-
-\### 2. File Management
-
-\- Uploads multiple files.
-
-\- Supports HTML, TXT, PNG, JPG, JPEG and WEBP formats.
-
-\- Maximum file size: 10 MB per file.
-
-\- Stores uploaded files on the server.
-
-\- Supports retrieving files using GET.
-
-\- Supports replacing files using PUT.
-
-\- Supports deleting files using DELETE.
-
-\- Automatically removes uploaded files after 120 seconds.
-
-
-
-\### 3. HTTP Caching
-
-RocketBrowser implements conditional requests using:
-
-\- `ETag`
-
-\- `If-None-Match`
-
-\- `304 Not Modified`
-
-
-
-The file list is automatically refreshed every two minutes. Users can also refresh it manually.
-
-
-
-\### 4. HTTP Status Lab
-
-Provides controlled test responses for different HTTP status codes, covering:
-
-\- 2xx – Successful responses
-
-\- 3xx – Redirection responses
-
-\- 4xx – Client errors
-
-\- 5xx – Server errors
-
-
-
-These responses are generated for educational testing and do not represent actual production API failures.
-
-
-
-\## Technologies
-
-
-
-| Component | Technology |
-
-|---|---|
-
-| Frontend | HTML, CSS, JavaScript |
-
-| Backend | Python |
-
-| HTTP Server | Python `ThreadingHTTPServer` |
-
-| Web Server / Reverse Proxy | Nginx |
-
-| Containerization | Docker and Docker Compose |
-
-
-
-\## Project Structure
-
-
-
-```text
-
-HTTPBrowser/
-
-│
-
-├── Backend/
-
-│   ├── Dockerfile
-
-│   └── server.py
-
-│
-
-├── Frontend/
-
-│   ├── Dockerfile
-
-│   ├── index.html
-
-│   ├── script.js
-
-│   └── style.css
-
-│
-
-├── nginx/
-
-│   └── conf/
-
-│       ├── nginx.conf
-
-│       └── sites/
-
-│           └── rocketbrowser.conf
-
-│
-
-├── Tests/
-
-│
-
-├── docker-compose.yml
-
-├── .gitignore
-
-└── README.md
-
-```
+\- \*\*HTTP Status Lab\*\*: pick an uploaded file and a status code; the method, URL, headers and body are filled in for you and stay editable.
 
 
 
@@ -158,137 +40,275 @@ HTTPBrowser/
 
 
 
-RocketBrowser follows a client-server architecture.
+```
 
+Browser ──► Nginx :8085 ──┬─► /            static frontend (HTML, CSS, JS)
 
+&#x20;                         ├─► /api/        ──► Python backend :5000
 
-1\. The browser displays the frontend interface.
-
-2\. Nginx serves the frontend files and acts as a reverse proxy.
-
-3\. Requests sent to `/api/` are forwarded to the Python backend.
-
-4\. The Python server processes HTTP requests and returns responses.
-
-5\. The frontend displays the results to the user.
-
-
-
-\## Running the Project
-
-
-
-\### Using Docker Compose
-
-
-
-Make sure Docker Desktop is running.
-
-
-
-From the project root, execute:
-
-
-
-```bash
-
-docker compose up --build
+&#x20;                         └─► /uploads/    ──► Python backend :5000
 
 ```
 
 
 
-To stop the containers:
+\## Project structure
 
 
 
-```bash
+```
 
-docker compose down
+HTTPBrowser/
+
+├── Backend/
+
+│   └── server.py            # Python HTTP server (all API logic)
+
+├── Frontend/
+
+│   ├── index.html
+
+│   ├── script-v4.js         # frontend logic
+
+│   └── style.css
+
+├── nginx/
+
+│   └── conf/sites/rocketbrowser.conf
+
+├── storage/
+
+│   ├── uploads/             # uploaded files (auto-deleted, not tracked by git)
+
+│   └── upload\_metadata.json
+
+├── README.md
+
+└── TUTORIAL.md
 
 ```
 
 
 
-\### Local Development
+\## Requirements
 
 
 
-The application can also be run using separate frontend, Nginx and Python server processes.
+\- Python 3.9 or newer (standard library only, no `pip install` needed)
+
+\- Nginx for Windows (`nginx.exe`)
+
+\- Any modern browser
 
 
 
-The Python backend listens on:
+\## Quick start
 
 
 
-```text
+\*\*1. Configure Nginx.\*\* Put this in `nginx/conf/sites/rocketbrowser.conf` and make sure `nginx.conf` contains `include sites/\*.conf;` inside its `http { }` block:
 
-http://127.0.0.1:5000
+
+
+```nginx
+
+server {
+
+&#x20;   listen 8085;
+
+&#x20;   server\_name localhost rocketbrowser;
+
+
+
+&#x20;   root C:/HTTPBrowser/Frontend;
+
+&#x20;   index index.html;
+
+
+
+&#x20;   client\_max\_body\_size 51m;
+
+
+
+&#x20;   location / {
+
+&#x20;       try\_files $uri $uri/ =404;
+
+&#x20;       add\_header Cache-Control "no-cache" always;
+
+&#x20;   }
+
+
+
+&#x20;   location /api/ {
+
+&#x20;       proxy\_pass http://127.0.0.1:5000;
+
+&#x20;       proxy\_http\_version 1.1;
+
+&#x20;       proxy\_set\_header Host $host;
+
+&#x20;       proxy\_set\_header X-Real-IP $remote\_addr;
+
+&#x20;       proxy\_set\_header X-Forwarded-For $proxy\_add\_x\_forwarded\_for;
+
+&#x20;       proxy\_set\_header X-Forwarded-Proto $scheme;
+
+&#x20;   }
+
+
+
+&#x20;   # Uploaded files go through Python so request headers can drive the status
+
+&#x20;   location /uploads/ {
+
+&#x20;       proxy\_pass http://127.0.0.1:5000;
+
+&#x20;       proxy\_http\_version 1.1;
+
+&#x20;       proxy\_set\_header Host $host;
+
+&#x20;       proxy\_set\_header X-Real-IP $remote\_addr;
+
+&#x20;       proxy\_set\_header X-Forwarded-For $proxy\_add\_x\_forwarded\_for;
+
+&#x20;       proxy\_set\_header X-Forwarded-Proto $scheme;
+
+&#x20;   }
+
+}
 
 ```
 
 
 
-The RocketBrowser frontend is accessed through:
+Adjust the `root` path to your own project folder.
 
 
 
-```text
-
-http://localhost:8085/
-
-```
+\*\*2. Start the backend\*\* (from the project root):
 
 
 
-Start the Python server from the Backend directory:
+```powershell
 
-
-
-```bash
-
-cd Backend
-
-python server.py
+python Backend\\server.py
 
 ```
 
 
 
-Nginx must be configured to serve the frontend and forward `/api/` requests to the Python backend.
+\*\*3. Start Nginx\*\* (from the `nginx` folder):
 
 
 
-\## Testing
+```powershell
+
+cd nginx
+
+.\\nginx.exe -t
+
+start .\\nginx.exe
+
+```
 
 
 
-The application can be tested through its browser interface:
+\*\*4. Open\*\* <http://localhost:8085>
 
 
 
-1\. Send different HTTP methods using the Request Builder.
-
-2\. Upload and retrieve files.
-
-3\. Test file replacement and deletion.
-
-4\. Observe ETag-based cache validation.
-
-5\. Generate controlled HTTP status responses using HTTP Status Lab.
-
-6\. Inspect requests and responses using the browser Developer Tools, especially the Network tab.
+\## API reference
 
 
 
-\## Project Objective
+| Method | URL | Description |
+
+|---|---|---|
+
+| `GET` | `/api/files` | List uploaded files (with `ETag`, supports `304`) |
+
+| `POST` | `/api/upload` | Upload files (`multipart/form-data`, field name `files`) |
+
+| `GET` / `HEAD` | `/api/files/<name>` or `/uploads/<name>` | Download a file (`200`, `206` with `Range`, `304` with `If-None-Match`) |
+
+| `PUT` | `/uploads/<name>` | Create or replace a file |
+
+| `DELETE` | `/uploads/<name>` | Delete a file (`204`) |
+
+| `POST` / `PATCH` | `/uploads/<name>` | `405 Method Not Allowed` |
+
+| any | `/uploads/<name>` + header `X-Demo-Status: <code>` | Status Lab fixture response for that code |
+
+| any | `/api/status-lab/<code>\[?file=<name>]` | Same fixtures, status selected in the path |
 
 
 
-The objective of RocketBrowser is to provide a practical environment for understanding HTTP/1.1 communication, request methods, response codes, headers, caching mechanisms and client-server architecture.
+\## How the Status Lab works
 
 
 
-It combines theoretical networking concepts with practical implementation and experimentation.
+Select an uploaded file and a status code. The Request Builder is filled in automatically, and the server picks the status from the request itself:
+
+
+
+| Status | What triggers it |
+
+|---|---|
+
+| `200` | Plain `GET` on `/uploads/<file>` |
+
+| `206` | `Range: bytes=0-99` header |
+
+| `304` | `If-None-Match: \*` header |
+
+| `405` | `POST` on the file URL |
+
+| all others | `X-Demo-Status: <code>` header (the real file is never modified) |
+
+
+
+Supported fixture codes: 202, 203, 204, 205, 300, 301, 302, 303, 307, 308, 400, 401, 403, 406, 407, 408, 409, 410, 413, 414, 415, 429, 500, 501, 502, 503, 504, 505, 507, 508 and 511.
+
+Fixtures also send the matching headers (`Location`, `Allow`, `WWW-Authenticate`, `Retry-After`, ...).
+
+
+
+\## Limits
+
+
+
+\- 10 MB per file, 51 MB per request
+
+\- Files expire 120 seconds after upload
+
+\- Allowed extensions: `.html .htm .txt .png .jpg .jpeg .webp`
+
+
+
+\## Troubleshooting
+
+
+
+| Problem | Fix |
+
+|---|---|
+
+| `Network error` in the response panel | Check that both Nginx (8085) and `server.py` (5000) are running |
+
+| Status Lab file list is empty | Upload a file first; remember files expire after 120 s |
+
+| Page behaves like an old version | Hard refresh with `Ctrl+Shift+R`; check which `script` file `index.html` loads |
+
+| Backend changes have no effect | Restart `server.py` (Python does not auto-reload) |
+
+| Nginx config changes have no effect | Run `nginx.exe -t`, then stop and start Nginx |
+
+
+
+Frontend files (`index.html`, JS, CSS) never need an Nginx restart.
+
+
+
+
 
