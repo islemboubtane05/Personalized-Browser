@@ -41,3 +41,12 @@ Thumbs.db
 # Temporary files
 *.log
 *.tmp
+
+
+
+# Runtime storage
+storage/uploads/*
+storage/upload_metadata.json
+
+# Preserve empty upload directory
+!storage/uploads/.gitkeep
